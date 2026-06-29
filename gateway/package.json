@@ -1,0 +1,31 @@
+{
+  "name": "botwolf-gateway",
+  "version": "0.1.0",
+  "description": "Gateway WhatsApp ramping (Baileys, tanpa Chromium) untuk botwolf — session, QR/pairing, kirim pesan, list chat, dashboard, events Socket.IO",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=20"
+  },
+  "scripts": {
+    "start": "tsx src/server.ts",
+    "dev": "tsx watch src/server.ts",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@whiskeysockets/baileys": "^6.7.18",
+    "express": "^4.21.2",
+    "https-proxy-agent": "^7.0.6",
+    "pino": "^9.5.0",
+    "qrcode": "^1.5.4",
+    "socket.io": "^4.8.1",
+    "socks-proxy-agent": "^8.0.5",
+    "tsx": "^4.19.2"
+  },
+  "devDependencies": {
+    "@types/express": "^4.17.21",
+    "@types/node": "^22.10.5",
+    "@types/qrcode": "^1.5.5",
+    "typescript": "^5.7.3"
+  }
+}

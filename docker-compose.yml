@@ -1,0 +1,111 @@
+# botwolf-wa-version — WhatsApp bot code-first (project mandiri, tanpa OpenWA)
+#
+# Dua service yang KEDUANYA milik project ini:
+#   botwolf-gateway : gateway WhatsApp ramping (./gateway, Baileys — tanpa Chromium) —
+#                     session, QR/pairing, kirim pesan, list chat, dashboard, events Socket.IO.
+#   botwolf-core    : rule engine code-first (./core). Subscribe events gateway,
+#                     menjalankan rule dari core/rules/.
+#
+# Quick start:
+#   1) cp .env.example .env   lalu isi GATEWAY_MASTER_KEY
+#   2) docker compose up -d --build
+#   3) buka http://localhost:2785 → scan QR (sekali)
+#   4) chat bot → rule di core/rules/ langsung jalan
+#
+# Ganti perilaku bot: edit core/rules/ → `docker compose up -d --build botwolf-core`.
+
+name: botwolf-wa-version
+
+services:
+  # ===== GATEWAY: WhatsApp gateway ramping milik botwolf =====
+  botwolf-gateway:
+    build:
+      context: ./gateway
+      dockerfile: Dockerfile
+    container_name: botwolf-gateway
+    restart: unless-stopped
+    networks:
+      - botwolf-network
+    ports:
+      # Localhost-only; dashboard + REST + Socket.IO ada di port ini.
+      - '127.0.0.1:${API_PORT:-2785}:2785'
+    environment:
+      - NODE_ENV=production
+      - PORT=2785
+      - LOG_LEVEL=${LOG_LEVEL:-info}
+      # API key tunggal: dipakai gateway untuk auth dan oleh core untuk subscribe + kirim.
+      - API_KEY=${GATEWAY_MASTER_KEY:?set GATEWAY_MASTER_KEY di .env}
+      - DATA_DIR=/app/data
+      - DOWNLOAD_MEDIA=${DOWNLOAD_MEDIA:-true}
+      - RESTORE_SESSIONS=${RESTORE_SESSIONS:-true}
+      # ── Keamanan / anti-deteksi (lihat .env.example) ──
+      - WA_BROWSER_OS=${WA_BROWSER_OS:-macOS}
+      - WA_BROWSER_NAME=${WA_BROWSER_NAME:-Desktop}
+      - HUMANIZE_ENABLED=${HUMANIZE_ENABLED:-true}
+      - RL_MAX_PER_MINUTE=${RL_MAX_PER_MINUTE:-10}
+      - RL_MIN_GAP_MS=${RL_MIN_GAP_MS:-1000}
+      - RL_MAX_GAP_MS=${RL_MAX_GAP_MS:-3000}
+      - RL_RECIPIENT_COOLDOWN_MS=${RL_RECIPIENT_COOLDOWN_MS:-3000}
+      - RL_MAX_PER_DAY=${RL_MAX_PER_DAY:-1000}
+      - WA_PROXY=${WA_PROXY:-}
+      - WA_SEND_ONLY_KNOWN=${WA_SEND_ONLY_KNOWN:-false}
+      - WA_HEALTH_AUTOPAUSE=${WA_HEALTH_AUTOPAUSE:-true}
+    volumes:
+      - gateway-data:/app/data
+    healthcheck:
+      test: ['CMD', 'curl', '-f', 'http://localhost:2785/api/health/ready']
+      interval: 15s
+      timeout: 10s
+      retries: 5
+      start_period: 30s
+
+  # ===== CORE: rule engine code-first (otak bot) =====
+  botwolf-core:
+    build:
+      context: ./core
+      dockerfile: Dockerfile
+    container_name: botwolf-core
+    restart: unless-stopped
+    networks:
+      - botwolf-network
+    ports:
+      - '127.0.0.1:${CORE_PORT:-3100}:3100'
+    environment:
+      - NODE_ENV=production
+      - LOG_LEVEL=${LOG_LEVEL:-info}
+      - CORE_PORT=3100
+      # Alamat gateway di jaringan compose (nama service = DNS internal).
+      - GATEWAY_URL=http://botwolf-gateway:2785
+      # API key = sama dengan gateway.
+      - GATEWAY_API_KEY=${GATEWAY_MASTER_KEY:?set GATEWAY_MASTER_KEY di .env}
+      - BOT_SESSION=${BOT_SESSION:-*}
+      - BOT_SESSION_NAME=${BOT_SESSION_NAME:-botwolf}
+      - BOT_AUTOCREATE_SESSION=${BOT_AUTOCREATE_SESSION:-true}
+      - COMMAND_PREFIX=${COMMAND_PREFIX:-/}
+      - IGNORE_SELF=${IGNORE_SELF:-true}
+      - GROUP_REQUIRE_MENTION=${GROUP_REQUIRE_MENTION:-true}
+      - MENU_INTERACTIVE=${MENU_INTERACTIVE:-true}
+      - LOG_ALL_MESSAGES=${LOG_ALL_MESSAGES:-false}
+    depends_on:
+      botwolf-gateway:
+        condition: service_healthy
+    healthcheck:
+      test:
+        [
+          'CMD',
+          'node',
+          '-e',
+          "fetch('http://localhost:3100/healthz').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))",
+        ]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+      start_period: 15s
+
+networks:
+  botwolf-network:
+    name: botwolf-network
+
+volumes:
+  gateway-data:
+    driver: local

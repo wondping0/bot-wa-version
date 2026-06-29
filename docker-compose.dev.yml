@@ -1,0 +1,19 @@
+# Override hot-reload untuk core. Pakai bersama compose utama:
+#
+#   docker compose -f docker-compose.yml -f docker-compose.dev.yml up botwolf-core
+#
+# Source & rules di-bind-mount dari host; `tsx watch` me-restart core otomatis saat
+# kamu menyimpan perubahan di core/rules/ — rule baru aktif dalam hitungan detik,
+# tanpa rebuild image, dan session WhatsApp di gateway tetap login (tak perlu QR ulang).
+
+name: botwolf-wa-version
+
+services:
+  botwolf-core:
+    environment:
+      - NODE_ENV=development
+      - LOG_LEVEL=debug
+    command: ['npm', 'run', 'dev']
+    volumes:
+      - ./core/src:/app/src
+      - ./core/rules:/app/rules
